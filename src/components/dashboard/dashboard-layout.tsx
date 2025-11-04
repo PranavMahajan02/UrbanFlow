@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   SidebarProvider,
   Sidebar,
@@ -14,6 +14,14 @@ import type {
   PredictCongestionOutput,
   IncorporatePedestrianAndTransitOutput,
 } from '@/lib/types';
+import type { LiveStats } from '@/lib/types';
+
+const INITIAL_STATS: LiveStats = {
+  avgWaitTime: 0,
+  totalTrips: 0,
+  vehiclesOnRoad: 0,
+  pedestriansCrossed: 0,
+};
 
 export function DashboardLayout() {
   const [incident, setIncident] = useState<IncidentDetectionOutput | null>(
@@ -24,13 +32,47 @@ export function DashboardLayout() {
   const [isEmergency, setEmergency] = useState(false);
   const [pedestrian, setPedestrian] =
     useState<IncorporatePedestrianAndTransitOutput | null>(null);
+  const [liveStats, setLiveStats] = useState<LiveStats>(INITIAL_STATS);
+  const [emergencyTimer, setEmergencyTimer] = useState<NodeJS.Timeout | null>(null);
 
   const handleClear = () => {
     setIncident(null);
     setCongestion(null);
     setEmergency(false);
     setPedestrian(null);
+    setLiveStats(INITIAL_STATS);
+    if (emergencyTimer) clearTimeout(emergencyTimer);
+    // Restart the automatic sequence after a manual clear
+    const newTimer = setTimeout(startEmergencySequence, 30000);
+    setEmergencyTimer(newTimer);
   };
+  
+  const startEmergencySequence = useCallback(() => {
+    setEmergency(true); // Vehicle starts
+  }, []);
+
+  const handleEmergencyCycleComplete = useCallback(() => {
+    setEmergency(false); // Vehicle stops
+    const restartTimer = setTimeout(() => {
+        startEmergencySequence();
+    }, 15000); // Restart after 15 seconds
+    setEmergencyTimer(restartTimer);
+  }, [startEmergencySequence]);
+
+  useEffect(() => {
+    // Start the first emergency sequence 30 seconds after the component mounts
+    const initialTimer = setTimeout(() => {
+      startEmergencySequence();
+    }, 30000);
+    setEmergencyTimer(initialTimer);
+
+    // Cleanup timers on component unmount
+    return () => {
+      if (emergencyTimer) clearTimeout(emergencyTimer);
+      if (initialTimer) clearTimeout(initialTimer);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Run only once on mount
 
   return (
     <SidebarProvider>
@@ -45,6 +87,7 @@ export function DashboardLayout() {
               onEmergencyToggle={() => setEmergency((prev) => !prev)}
               isEmergencyActive={isEmergency}
               onClear={handleClear}
+              liveStats={liveStats}
             />
           </Sidebar>
           <SidebarInset className="flex-1 overflow-auto bg-background">
@@ -52,6 +95,8 @@ export function DashboardLayout() {
               incident={incident}
               congestion={congestion}
               isEmergency={isEmergency}
+              setLiveStats={setLiveStats}
+              onEmergencyCycleComplete={handleEmergencyCycleComplete}
             />
           </SidebarInset>
         </div>

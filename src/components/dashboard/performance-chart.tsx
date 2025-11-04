@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import {
@@ -7,7 +7,17 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '@/components/ui/chart';
-import { performanceChartData } from '@/lib/data';
+
+const chartData = [
+    { time: '00:00', avgWaitTime: 45 },
+    { time: '03:00', avgWaitTime: 30 },
+    { time: '06:00', avgWaitTime: 55 },
+    { time: '09:00', avgWaitTime: 70 },
+    { time: '12:00', avgWaitTime: 65 },
+    { time: '15:00', avgWaitTime: 75 },
+    { time: '18:00', avgWaitTime: 85 },
+    { time: '21:00', avgWaitTime: 50 },
+];
 
 const chartConfig = {
   avgWaitTime: {
@@ -21,7 +31,7 @@ export function PerformanceChart() {
     <ChartContainer config={chartConfig} className="h-[200px] w-full">
       <BarChart
         accessibilityLayer
-        data={performanceChartData}
+        data={chartData}
         margin={{
           top: 20,
           right: 0,

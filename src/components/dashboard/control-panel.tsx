@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   SidebarContent,
@@ -19,8 +19,10 @@ import type {
   IncidentDetectionOutput,
   PredictCongestionOutput,
   IncorporatePedestrianAndTransitOutput,
+  LiveStats,
 } from '@/lib/types';
 import { MapLegend } from './map-legend';
+import { LiveStatsView } from './live-stats';
 
 type ControlPanelProps = {
   onIncidentResponse: (data: IncidentDetectionOutput) => void;
@@ -31,6 +33,7 @@ type ControlPanelProps = {
   onEmergencyToggle: () => void;
   isEmergencyActive: boolean;
   onClear: () => void;
+  liveStats: LiveStats;
 };
 
 export function ControlPanel({
@@ -40,6 +43,7 @@ export function ControlPanel({
   onEmergencyToggle,
   isEmergencyActive,
   onClear,
+  liveStats,
 }: ControlPanelProps) {
   return (
     <>
@@ -76,6 +80,11 @@ export function ControlPanel({
           <CongestionForm onCongestionResponse={onCongestionResponse} />
           <PedestrianForm onPedestrianResponse={onPedestrianResponse} />
         </Accordion>
+        
+        <SidebarGroup>
+            <SidebarGroupLabel>Live Statistics</SidebarGroupLabel>
+            <LiveStatsView stats={liveStats} />
+        </SidebarGroup>
 
         <SidebarGroup>
           <SidebarGroupLabel>Performance</SidebarGroupLabel>

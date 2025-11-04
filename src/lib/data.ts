@@ -22,14 +22,3 @@ export const defaultPedestrianData = {
   intersectionDescription:
     'Four-lane intersection with a hospital on the northeast corner and a school on the southwest corner.',
 };
-
-export const performanceChartData = [
-    { time: '00:00', avgWaitTime: 45 },
-    { time: '03:00', avgWaitTime: 30 },
-    { time: '06:00', avgWaitTime: 55 },
-    { time: '09:00', avgWaitTime: 70 },
-    { time: '12:00', avgWaitTime: 65 },
-    { time: '15:00', avgWaitTime: 75 },
-    { time: '18:00', avgWaitTime: 85 },
-    { time: '21:00', avgWaitTime: 50 },
-];
