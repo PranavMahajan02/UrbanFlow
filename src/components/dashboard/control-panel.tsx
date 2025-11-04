@@ -8,13 +8,11 @@ import {
   SidebarFooter,
   SidebarSeparator,
 } from '@/components/ui/sidebar';
-import { Accordion } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Zap, RefreshCw } from 'lucide-react';
 import type { LiveStats } from '@/lib/types';
 import { MapLegend } from './map-legend';
 import { LiveStatsView } from './live-stats';
-import { PerformanceChart } from './performance-chart';
 
 type ControlPanelProps = {
   onEmergencyToggle: () => void;
@@ -65,11 +63,6 @@ export function ControlPanel({
         <SidebarGroup>
           <SidebarGroupLabel>Live Statistics</SidebarGroupLabel>
           <LiveStatsView stats={liveStats} />
-        </SidebarGroup>
-
-        <SidebarGroup>
-          <SidebarGroupLabel>Performance</SidebarGroupLabel>
-          <PerformanceChart />
         </SidebarGroup>
       </SidebarContent>
       <SidebarSeparator />
