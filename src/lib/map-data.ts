@@ -12,5 +12,6 @@ export const intersections = [
     { id: 'r11', from: 'C1', to: 'C2' }, { id: 'r12', from: 'C2', to: 'C3' },
   ];
   
-  export const emergencyRoute = ['A3', 'A2', 'A1', 'B1', 'C1', 'C2', 'C3'];
+  // This is now deprecated and will be calculated dynamically.
+  // export const emergencyRoute = ['A3', 'A2', 'A1', 'B1', 'C1', 'C2', 'C3'];
   
