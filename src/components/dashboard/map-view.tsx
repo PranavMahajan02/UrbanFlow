@@ -36,7 +36,7 @@ const SignalStatusBubble = ({ x, y, text, isVertical }: { x: number, y: number, 
 const TrafficLight = ({ x, y, active, isEmergency, isVertical }: { x: number; y: number; active: boolean, isEmergency: boolean, isVertical: boolean }) => {
     const isGreen = isEmergency || active;
     const isRed = !isEmergency && !active;
-    const statusText = isEmergency ? 'Path Clear' : isGreen ? 'Go' : 'Stop';
+    const statusText = isEmergency ? 'Path Clear' : '';
 
 
     return (
@@ -79,7 +79,7 @@ const TrafficLight = ({ x, y, active, isEmergency, isVertical }: { x: number; y:
                     </foreignObject>
                 </>
             )}
-            <SignalStatusBubble x={x} y={y} text={statusText} isVertical={isVertical} />
+            {statusText && <SignalStatusBubble x={x} y={y} text={statusText} isVertical={isVertical} />}
         </>
     );
 };
