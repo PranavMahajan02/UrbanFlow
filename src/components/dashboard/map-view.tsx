@@ -1,7 +1,7 @@
 "use client";
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import type { IncidentDetectionOutput, PredictCongestionOutput } from '@/lib/types';
-import { TrafficCone, Zap, Car, Siren } from 'lucide-react';
+import { TrafficCone, Zap, Car, Siren, PersonStanding } from 'lucide-react';
 
 const intersections = [
   { id: 'A1', x: 100, y: 100 }, { id: 'B1', x: 300, y: 100 }, { id: 'C1', x: 500, y: 100 },
@@ -27,6 +27,14 @@ const initialVehicles = [
 ];
 
 const initialEmergencyVehicle = { id: 'ev1', path: emergencyRoute, progress: 0, speed: 0.5 };
+
+const initialPedestrians = intersections.map((int, i) => ({
+    id: `p${i}`,
+    intersectionId: int.id,
+    isVertical: i % 2 === 0,
+    progress: Math.random(),
+    speed: 0.4
+}));
 
 const getCongestionColor = (level?: string) => {
   switch (level?.toLowerCase()) {
@@ -59,6 +67,12 @@ const EmergencyVehicle = ({ x, y }: { x: number, y: number }) => (
     </foreignObject>
 );
 
+const Pedestrian = ({ x, y }: { x: number, y: number }) => (
+    <foreignObject x={x - 8} y={y - 8} width="16" height="16">
+        <PersonStanding className="w-4 h-4 text-foreground" />
+    </foreignObject>
+);
+
 
 type MapViewProps = {
   incident: IncidentDetectionOutput | null;
@@ -70,6 +84,7 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
   const [lightState, setLightState] = React.useState(true); // true for N-S green, false for E-W green
   const [vehicles, setVehicles] = useState(initialVehicles);
   const [emergencyVehicle, setEmergencyVehicle] = useState(initialEmergencyVehicle);
+  const [pedestrians, setPedestrians] = useState(initialPedestrians);
 
   const intersectionMap = useMemo(() => new Map(intersections.map(i => [i.id, i])), []);
 
@@ -143,13 +158,31 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
         setEmergencyVehicle(v => ({...v, progress: 0}));
       }
 
+      // Animate pedestrians
+      setPedestrians(currentPeds => 
+        currentPeds.map(p => {
+          const canCross = p.isVertical ? !lightState : lightState;
+          if (!canCross && !isEmergency) {
+            // Wait near the edge if can't cross
+            if (p.progress > 0.4 && p.progress < 0.6) return p;
+            if (p.progress > 0.5) return { ...p, progress: Math.min(p.progress + p.speed / 60, 0.95) };
+            if (p.progress < 0.5) return { ...p, progress: Math.max(p.progress - p.speed / 60, 0.05) };
+          }
+
+          let newProgress = p.progress + p.speed / 60;
+          if (newProgress >= 1) newProgress = 0;
+
+          return {...p, progress: newProgress};
+        })
+      );
+
       animationFrameId = requestAnimationFrame(animate);
     };
 
     animationFrameId = requestAnimationFrame(animate);
 
     return () => cancelAnimationFrame(animationFrameId);
-  }, [isSignalGreen, intersectionMap, isEmergency]);
+  }, [isSignalGreen, intersectionMap, isEmergency, lightState]);
 
   const vehiclePositions = useMemo(() => vehicles.map(v => {
       const currentSegment = Math.floor(v.progress);
@@ -180,6 +213,19 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
     
     return { id: v.id, x, y };
   }, [emergencyVehicle, intersectionMap, isEmergency]);
+
+  const pedestrianPositions = useMemo(() => pedestrians.map(p => {
+    const intersection = intersectionMap.get(p.intersectionId);
+    if (!intersection) return null;
+
+    const crosswalkWidth = 40;
+    const offset = (p.progress - 0.5) * crosswalkWidth;
+    
+    const x = p.isVertical ? intersection.x - 15 : intersection.x + offset;
+    const y = p.isVertical ? intersection.y + offset : intersection.y - 15;
+
+    return { id: p.id, x, y };
+  }).filter(Boolean), [pedestrians, intersectionMap]);
 
   const incidentLocation = useMemo(() => {
     if (!incident?.incidentDetected) return null;
@@ -232,6 +278,8 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
           </g>
         )})}
 
+        {pedestrianPositions.map(pos => pos && <Pedestrian key={pos.id} x={pos.x} y={pos.y} />)}
+        
         {vehiclePositions.map(pos => <Vehicle key={pos.id} x={pos.x} y={pos.y} />)}
         
         {emergencyVehiclePosition && <EmergencyVehicle x={emergencyVehiclePosition.x} y={emergencyVehiclePosition.y} />}
@@ -255,4 +303,3 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
     </div>
   );
 }
-
