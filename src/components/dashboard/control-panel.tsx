@@ -11,7 +11,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Zap, RefreshCw } from 'lucide-react';
 import type { LiveStats } from '@/lib/types';
-import { MapLegend } from './map-legend';
 import { LiveStatsView } from './live-stats';
 
 type ControlPanelProps = {
@@ -67,7 +66,6 @@ export function ControlPanel({
       </SidebarContent>
       <SidebarSeparator />
       <SidebarFooter>
-        <MapLegend />
       </SidebarFooter>
     </>
   );
