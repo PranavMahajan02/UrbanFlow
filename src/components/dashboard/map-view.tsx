@@ -20,10 +20,10 @@ const roads = [
 const emergencyRoute = ['A3', 'B3', 'B2', 'C2', 'C3'];
 
 const initialVehicles = [
-    { id: 'v1', path: ['A1', 'B1', 'C1', 'C2', 'B2', 'A2', 'A1'], progress: 0, speed: 0.2 },
-    { id: 'v2', path: ['C3', 'C2', 'C1', 'B1', 'A1', 'A2', 'A3', 'B3', 'C3'], progress: 0, speed: 0.3 },
-    { id: 'v3', path: ['A2', 'B2', 'C2', 'C3', 'B3', 'A3', 'A2'], progress: 0, speed: 0.25 },
-    { id: 'v4', path: ['C1', 'B1', 'A1'], progress: 0, speed: 0.35 }
+    { id: 'v1', path: ['A1', 'B1', 'C1', 'C2', 'B2', 'A2', 'A1'], progress: 0, speed: 0.1 },
+    { id: 'v2', path: ['C3', 'C2', 'C1', 'B1', 'A1', 'A2', 'A3', 'B3', 'C3'], progress: 0, speed: 0.15 },
+    { id: 'v3', path: ['A2', 'B2', 'C2', 'C3', 'B3', 'A3', 'A2'], progress: 0, speed: 0.12 },
+    { id: 'v4', path: ['C1', 'B1', 'A1'], progress: 0, speed: 0.17 }
 ];
 
 const initialEmergencyVehicle = { id: 'ev1', path: emergencyRoute, progress: 0, speed: 0.5 };
@@ -105,7 +105,7 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
     if (isEmergency) return;
     const timer = setInterval(() => {
       setLightState(prev => !prev);
-    }, 5000);
+    }, 8000);
     return () => clearInterval(timer);
   }, [isEmergency]);
   
