@@ -11,25 +11,12 @@ import {
 import { Accordion } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Zap, RefreshCw } from 'lucide-react';
-import { IncidentForm } from './incident-form';
-import { CongestionForm } from './congestion-form';
-import { PedestrianForm } from './pedestrian-form';
-import { PerformanceChart } from './performance-chart';
-import type {
-  IncidentDetectionOutput,
-  PredictCongestionOutput,
-  IncorporatePedestrianAndTransitOutput,
-  LiveStats,
-} from '@/lib/types';
+import type { LiveStats } from '@/lib/types';
 import { MapLegend } from './map-legend';
 import { LiveStatsView } from './live-stats';
+import { PerformanceChart } from './performance-chart';
 
 type ControlPanelProps = {
-  onIncidentResponse: (data: IncidentDetectionOutput) => void;
-  onCongestionResponse: (data: PredictCongestionOutput) => void;
-  onPedestrianResponse: (
-    data: IncorporatePedestrianAndTransitOutput
-  ) => void;
   onEmergencyToggle: () => void;
   isEmergencyActive: boolean;
   onClear: () => void;
@@ -37,9 +24,6 @@ type ControlPanelProps = {
 };
 
 export function ControlPanel({
-  onIncidentResponse,
-  onCongestionResponse,
-  onPedestrianResponse,
   onEmergencyToggle,
   isEmergencyActive,
   onClear,
@@ -50,14 +34,6 @@ export function ControlPanel({
       <SidebarHeader>
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">Controls</h2>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onClear}
-            title="Clear Map State"
-          >
-            <RefreshCw className="h-4 w-4" />
-          </Button>
         </div>
       </SidebarHeader>
       <SidebarSeparator />
@@ -74,16 +50,21 @@ export function ControlPanel({
               : 'Dispatch Emergency Vehicle'}
           </Button>
         </SidebarGroup>
+         <SidebarGroup>
+            <Button
+                variant="secondary"
+                size="sm"
+                onClick={onClear}
+                className='w-full'
+            >
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Reset Simulation
+            </Button>
+        </SidebarGroup>
 
-        <Accordion type="single" collapsible className="w-full px-2">
-          <IncidentForm onIncidentResponse={onIncidentResponse} />
-          <CongestionForm onCongestionResponse={onCongestionResponse} />
-          <PedestrianForm onPedestrianResponse={onPedestrianResponse} />
-        </Accordion>
-        
         <SidebarGroup>
-            <SidebarGroupLabel>Live Statistics</SidebarGroupLabel>
-            <LiveStatsView stats={liveStats} />
+          <SidebarGroupLabel>Live Statistics</SidebarGroupLabel>
+          <LiveStatsView stats={liveStats} />
         </SidebarGroup>
 
         <SidebarGroup>

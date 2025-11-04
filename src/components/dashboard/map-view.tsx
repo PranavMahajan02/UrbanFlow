@@ -4,7 +4,6 @@ import type { IncidentDetectionOutput, PredictCongestionOutput, LiveStats, Vehic
 import { TrafficCone, Zap, Car, Siren, PersonStanding, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { intersections, roads } from '@/lib/map-data';
-import { Button } from '../ui/button';
 import { dijkstra } from '@/lib/pathfinding';
 
 const getCongestionColor = (level?: string) => {
@@ -39,7 +38,6 @@ const TrafficLight = ({ x, y, active, isEmergency, isVertical }: { x: number; y:
     const isRed = !isEmergency && !active;
     const statusText = isEmergency ? 'Path Clear' : isGreen ? 'Go' : 'Stop';
 
-    const ArrowIcon = isVertical ? ArrowUp : ArrowRight;
 
     return (
         <>
@@ -127,12 +125,13 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
   const [pedestrians, setPedestrians] = useState<any[]>([]);
   const [hasEmergencyCycleCompleted, setHasEmergencyCycleCompleted] = useState(false);
   const [emergencyRoute, setEmergencyRoute] = useState<string[]>([]);
-
-  const intersectionMap = useMemo(() => new Map(intersections.map(i => [i.id, i])), []);
+  const [isInitialized, setIsInitialized] = useState(false);
   const animationFrameId = useRef<number>();
+  
+  const intersectionMap = useMemo(() => new Map(intersections.map(i => [i.id, i])), []);
   const isEmergency = emergency?.active;
 
-  const resetSimulation = useCallback(() => {
+  useEffect(() => {
     const initialVehicles: Vehicle[] = [
       { id: 'v1', path: ['A1', 'B1', 'C1', 'C2', 'B2', 'A2', 'A1'], progress: 0, speed: 0.1, status: 'moving' },
       { id: 'v2', path: ['C3', 'C2', 'C1', 'B1', 'A1', 'A2', 'A3', 'B3', 'C3'], progress: 0, speed: 0.15, status: 'moving' },
@@ -154,11 +153,10 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
         progress: Math.random(),
         speed: 0.4
     })));
+    setLiveStats(prev => ({...prev, vehiclesOnRoad: initialVehicles.length}));
+    setIsInitialized(true);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  useEffect(() => {
-    resetSimulation();
-  }, [resetSimulation]);
 
   useEffect(() => {
     if (isEmergency && emergency) {
@@ -187,7 +185,6 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
 
   useEffect(() => {
     if (isEmergency) {
-        // When emergency starts, don't change lights automatically
         return;
     };
     const timer = setInterval(() => {
@@ -197,6 +194,7 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
   }, [isEmergency]);
 
   useEffect(() => {
+    if (!isInitialized) return;
     let pedestriansCrossedInFrame = 0;
     let vehicleTripsInFrame = 0;
   
@@ -220,14 +218,14 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
             const nextFromId = v.path[(currentSegmentIdx + 1) % v.path.length];
             const nextToId = v.path[(currentSegmentIdx + 2) % v.path.length];
             if (!isSignalGreen(nextFromId, nextToId)) {
-                speedMultiplier = 0; // Stop for red light
+                speedMultiplier = 0; 
                 currentStatus = 'waiting';
             }
           }
           
-          let newProgress = v.progress + (v.speed * speedMultiplier) / 60; // 60 FPS
+          let newProgress = v.progress + (v.speed * speedMultiplier) / 60; 
           if (newProgress >= v.path.length -1) {
-            newProgress = 0; // Loop path
+            newProgress = 0; 
             vehicleTripsInFrame++;
           }
   
@@ -247,7 +245,6 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
               return {...v, progress: newProgress};
           });
       } else {
-        // Reset progress and completion state when not in emergency
         if (emergencyVehicle.progress > 0) {
             setEmergencyVehicle(v => ({...v, progress: 0}));
         }
@@ -267,7 +264,6 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
           const isAtVerticalCrosswalk = p.isVertical;
           let canCross = false;
           if (isEmergency) {
-            // Pedestrians should wait during an emergency
             canCross = false;
           } else {
             canCross = isAtVerticalCrosswalk ? canCrossVertically : canCrossHorizontally;
@@ -294,7 +290,6 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
           ...prev,
           pedestriansCrossed: prev.pedestriansCrossed + pedestriansCrossedInFrame,
           totalTrips: prev.totalTrips + vehicleTripsInFrame,
-          avgWaitTime: prev.avgWaitTime // This would need a more complex calculation
         }));
       }
   
@@ -308,7 +303,7 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
         cancelAnimationFrame(animationFrameId.current);
       }
     };
-  }, [isSignalGreen, intersectionMap, isEmergency, lightState, hasEmergencyCycleCompleted, setLiveStats, pedestrians, vehicles, emergencyVehicle.progress, emergencyVehicle.path]);
+  }, [isSignalGreen, intersectionMap, isEmergency, lightState, isInitialized, hasEmergencyCycleCompleted, setLiveStats, pedestrians, vehicles, emergencyVehicle.progress, emergencyVehicle.path]);
 
   useEffect(() => {
     if (hasEmergencyCycleCompleted) {
@@ -406,9 +401,6 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
           }
           `}
       </style>
-      <div className='absolute top-4 left-4 z-10'>
-        <Button onClick={resetSimulation} variant='secondary' size='sm'>Reset Simulation</Button>
-      </div>
       <svg viewBox="0 0 600 600" className="h-full w-full max-w-[600px] max-h-[600px]">
         <defs>
           <marker id="arrowhead" markerWidth="5" markerHeight="3.5" refX="0" refY="1.75" orient="auto">

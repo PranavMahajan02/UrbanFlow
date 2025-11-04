@@ -21,6 +21,7 @@ const INITIAL_STATS: LiveStats = {
   totalTrips: 0,
   vehiclesOnRoad: 0,
   pedestriansCrossed: 0,
+  emergencyVehiclesCleared: 0,
 };
 
 const emergencyScenarios = [
@@ -41,6 +42,7 @@ export function DashboardLayout() {
     useState<IncorporatePedestrianAndTransitOutput | null>(null);
   const [liveStats, setLiveStats] = useState<LiveStats>(INITIAL_STATS);
   const [emergencyTimer, setEmergencyTimer] = useState<NodeJS.Timeout | null>(null);
+  const [mapResetKey, setMapResetKey] = useState(0);
 
   const handleClear = () => {
     setIncident(null);
@@ -48,6 +50,7 @@ export function DashboardLayout() {
     setEmergency(null);
     setPedestrian(null);
     setLiveStats(INITIAL_STATS);
+    setMapResetKey(prev => prev + 1); // This will trigger a re-render of the map view
     if (emergencyTimer) clearTimeout(emergencyTimer);
     // Restart the automatic sequence after a manual clear
     const newTimer = setTimeout(startEmergencySequence, 30000);
@@ -61,6 +64,7 @@ export function DashboardLayout() {
 
   const handleEmergencyCycleComplete = useCallback(() => {
     setEmergency(null); // Vehicle stops
+    setLiveStats(prev => ({...prev, emergencyVehiclesCleared: prev.emergencyVehiclesCleared + 1}));
     const restartTimer = setTimeout(() => {
         startEmergencySequence();
     }, 15000); // Restart after 15 seconds
@@ -98,9 +102,6 @@ export function DashboardLayout() {
         <div className="flex flex-1 overflow-hidden">
           <Sidebar collapsible="icon" className="border-r" variant="sidebar">
             <ControlPanel
-              onIncidentResponse={setIncident}
-              onCongestionResponse={setCongestion}
-              onPedestrianResponse={setPedestrian}
               onEmergencyToggle={handleEmergencyToggle}
               isEmergencyActive={!!emergency?.active}
               onClear={handleClear}
@@ -109,6 +110,7 @@ export function DashboardLayout() {
           </Sidebar>
           <SidebarInset className="flex-1 overflow-auto bg-background">
             <MapView
+              key={mapResetKey}
               incident={incident}
               congestion={congestion}
               emergency={emergency}

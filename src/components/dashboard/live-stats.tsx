@@ -1,7 +1,7 @@
 'use client';
 import type { LiveStats } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
-import { Users, Car, Timer, Route } from "lucide-react";
+import { Users, Car, Timer, Route, Siren } from "lucide-react";
 
 type LiveStatsProps = {
     stats: LiveStats;
@@ -13,6 +13,7 @@ export function LiveStatsView({ stats }: LiveStatsProps) {
         { icon: <Route />, label: "Total Trips", value: stats.totalTrips },
         { icon: <Car />, label: "Vehicles", value: stats.vehiclesOnRoad },
         { icon: <Users />, label: "Pedestrians", value: stats.pedestriansCrossed },
+        { icon: <Siren />, label: "Emergencies", value: stats.emergencyVehiclesCleared },
     ];
 
     return (

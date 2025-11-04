@@ -16,6 +16,7 @@ export type LiveStats = {
   totalTrips: number;
   vehiclesOnRoad: number;
   pedestriansCrossed: number;
+  emergencyVehiclesCleared: number;
 };
 
 export type Vehicle = {
