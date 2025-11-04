@@ -28,7 +28,7 @@ const initialVehicles = [
 
 const initialEmergencyVehicle = { id: 'ev1', path: emergencyRoute, progress: 0, speed: 0.5 };
 
-const initialPedestrians = intersections.map((int, i) => ({
+const initialPedestrians = intersections.slice(0, 3).map((int, i) => ({
     id: `p${i}`,
     intersectionId: int.id,
     isVertical: i % 2 === 0,
