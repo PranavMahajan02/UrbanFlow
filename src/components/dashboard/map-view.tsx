@@ -62,9 +62,25 @@ const TrafficLight = ({ x, y, active, isEmergency, isVertical }: { x: number; y:
                     })}
                 />
             </g>
-            <foreignObject x={x + (isVertical ? -30 : -8)} y={y + (isVertical ? -8 : -30)} width="16" height="16">
-                <ArrowIcon className={cn("w-4 h-4", isGreen ? 'text-green-500' : 'text-destructive')} />
-            </foreignObject>
+            {isVertical ? (
+                <>
+                    <foreignObject x={x - 8} y={y - 30} width="16" height="16">
+                        <ArrowUp className={cn("w-4 h-4", isGreen ? 'text-green-500' : 'text-destructive')} />
+                    </foreignObject>
+                    <foreignObject x={x - 8} y={y + 14} width="16" height="16">
+                        <ArrowDown className={cn("w-4 h-4", isGreen ? 'text-green-500' : 'text-destructive')} />
+                    </foreignObject>
+                </>
+            ) : (
+                <>
+                    <foreignObject x={x + 14} y={y-8} width="16" height="16">
+                        <ArrowRight className={cn("w-4 h-4", isGreen ? 'text-green-500' : 'text-destructive')} />
+                    </foreignObject>
+                    <foreignObject x={x - 30} y={y-8} width="16" height="16">
+                        <ArrowLeft className={cn("w-4 h-4", isGreen ? 'text-green-500' : 'text-destructive')} />
+                    </foreignObject>
+                </>
+            )}
             <SignalStatusBubble x={x} y={y} text={statusText} isVertical={isVertical} />
         </>
     );
@@ -439,13 +455,16 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
           const southNeighbor = getNeighbor(int.id, 0, 1);
           const eastNeighbor = getNeighbor(int.id, 1, 0);
           const westNeighbor = getNeighbor(int.id, -1, 0);
+          
+          const isVerticalGreen = (northNeighbor || southNeighbor) && isSignalGreen(northNeighbor || int.id, southNeighbor || int.id);
+          const isHorizontalGreen = (eastNeighbor || westNeighbor) && !isVerticalGreen;
 
           return (
           <g key={int.id}>
             <circle cx={int.x} cy={int.y} r="12" fill="hsl(var(--background))" />
             <circle cx={int.x} cy={int.y} r="10" fill="hsl(var(--secondary))" />
-            { (northNeighbor || southNeighbor) && <TrafficLight x={int.x} y={int.y} active={isSignalGreen(northNeighbor || int.id, southNeighbor || int.id)} isEmergency={onEmergencyRoute} isVertical={true} /> }
-            { (eastNeighbor || westNeighbor) && <TrafficLight x={int.x} y={int.y} active={!isSignalGreen(northNeighbor || int.id, southNeighbor || int.id)} isEmergency={onEmergencyRoute} isVertical={false} /> }
+            { (northNeighbor || southNeighbor) && <TrafficLight x={int.x} y={int.y} active={isVerticalGreen} isEmergency={onEmergencyRoute} isVertical={true} /> }
+            { (eastNeighbor || westNeighbor) && <TrafficLight x={int.x} y={int.y} active={isHorizontalGreen} isEmergency={onEmergencyRoute} isVertical={false} /> }
           </g>
         )})}
 
