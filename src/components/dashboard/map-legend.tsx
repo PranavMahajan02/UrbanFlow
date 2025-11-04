@@ -28,7 +28,7 @@ export function MapLegend() {
         <CardTitle className="text-base">Legend</CardTitle>
       </CardHeader>
       <CardContent className="p-2 pt-0">
-        <div className="space-y-2">
+        <div className="space-y-2 pb-4">
           {legendItems.map((item, index) => (
             <div key={index} className="flex items-center gap-2">
               <div className="flex w-4 items-center justify-center">
