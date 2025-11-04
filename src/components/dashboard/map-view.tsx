@@ -1,7 +1,7 @@
 "use client";
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import type { IncidentDetectionOutput, PredictCongestionOutput } from '@/lib/types';
-import { TrafficCone, Zap } from 'lucide-react';
+import { TrafficCone, Zap, Car } from 'lucide-react';
 
 const intersections = [
   { id: 'A1', x: 100, y: 100 }, { id: 'B1', x: 300, y: 100 }, { id: 'C1', x: 500, y: 100 },
@@ -19,6 +19,13 @@ const roads = [
 
 const emergencyRoute = ['A3', 'B3', 'B2', 'C2'];
 
+const initialVehicles = [
+    { id: 'v1', path: ['A1', 'B1', 'C1', 'C2', 'B2', 'A2', 'A1'], progress: 0, speed: 0.2 },
+    { id: 'v2', path: ['C3', 'C2', 'C1', 'B1', 'A1', 'A2', 'A3', 'B3', 'C3'], progress: 0, speed: 0.3 },
+    { id: 'v3', path: ['A2', 'B2', 'C2', 'C3', 'B3', 'A3', 'A2'], progress: 0, speed: 0.25 },
+    { id: 'v4', path: ['C1', 'B1', 'A1'], progress: 0, speed: 0.35 }
+];
+
 const getCongestionColor = (level?: string) => {
   switch (level?.toLowerCase()) {
     case 'high': return 'hsl(var(--destructive))';
@@ -28,12 +35,18 @@ const getCongestionColor = (level?: string) => {
   }
 };
 
-const TrafficLight = ({ x, y, active, isEmergency }: { x: number; y: number; active: boolean, isEmergency: boolean }) => (
-    <g transform={`translate(${x - 10}, ${y - 10})`}>
+const TrafficLight = ({ x, y, active, isEmergency, isVertical }: { x: number; y: number; active: boolean, isEmergency: boolean, isVertical: boolean }) => (
+    <g transform={`translate(${x - (isVertical ? 10: 20)}, ${y - (isVertical ? 20 : 10)}) rotate(${isVertical ? 0 : 90} ${isVertical ? 10 : 20} ${isVertical ? 20 : 10})`}>
         <rect width="20" height="40" rx="5" fill="hsl(var(--secondary))" stroke="hsl(var(--border))" />
-        <circle cx="10" cy="10" r="6" fill={isEmergency || active ? 'hsl(var(--chart-2))' : 'hsl(var(--destructive))'} className="transition-colors duration-500" />
-        <circle cx="10" cy="30" r="6" fill={isEmergency || !active ? 'hsl(var(--chart-2))' : 'hsl(var(--destructive))'} className="transition-colors duration-500" />
+        <circle cx="10" cy="10" r="6" fill={isEmergency || !active ? 'hsl(var(--destructive))' : 'hsl(var(--chart-2))'} className="transition-colors duration-500" />
+        <circle cx="10" cy="30" r="6" fill={isEmergency || active ? 'hsl(var(--chart-2))' : 'hsl(var(--destructive))'} className="transition-colors duration-500" />
     </g>
+);
+
+const Vehicle = ({ x, y }: { x: number, y: number }) => (
+    <foreignObject x={x - 12} y={y - 12} width="24" height="24">
+        <Car className="w-6 h-6 text-primary" />
+    </foreignObject>
 );
 
 
@@ -44,9 +57,25 @@ type MapViewProps = {
 };
 
 export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
-  const [lightState, setLightState] = React.useState(true);
+  const [lightState, setLightState] = React.useState(true); // true for N-S green, false for E-W green
+  const [vehicles, setVehicles] = useState(initialVehicles);
 
-  React.useEffect(() => {
+  const intersectionMap = useMemo(() => new Map(intersections.map(i => [i.id, i])), []);
+
+  const isSignalGreen = useCallback((fromId: string, toId: string) => {
+    const from = intersectionMap.get(fromId);
+    const to = intersectionMap.get(toId);
+    if (!from || !to) return false;
+    
+    const onEmergencyRoute = isEmergency && emergencyRoute.includes(fromId) && emergencyRoute.includes(toId);
+    if(onEmergencyRoute) return true;
+
+    const isVertical = from.x === to.x;
+    return isVertical ? lightState : !lightState;
+  }, [lightState, isEmergency, intersectionMap]);
+
+
+  useEffect(() => {
     if (isEmergency) return;
     const timer = setInterval(() => {
       setLightState(prev => !prev);
@@ -54,6 +83,64 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
     return () => clearInterval(timer);
   }, [isEmergency]);
   
+  useEffect(() => {
+    let animationFrameId: number;
+
+    const animate = () => {
+      setVehicles(currentVehicles =>
+        currentVehicles.map(v => {
+          const currentSegment = Math.floor(v.progress);
+          const fromId = v.path[currentSegment];
+          const toId = v.path[(currentSegment + 1) % v.path.length];
+          const from = intersectionMap.get(fromId);
+          const to = intersectionMap.get(toId);
+
+          if (!from || !to) return v;
+
+          const segmentProgress = v.progress - currentSegment;
+          const distToIntersection = 1 - segmentProgress;
+
+          // Check if vehicle is approaching an intersection
+          if (distToIntersection < 0.1) {
+            const nextFromId = v.path[(currentSegment + 1) % v.path.length];
+            const nextToId = v.path[(currentSegment + 2) % v.path.length];
+            if (!isSignalGreen(nextFromId, nextToId)) {
+                // Stop at red light
+                return { ...v, progress: currentSegment + 0.9 };
+            }
+          }
+          
+          let newProgress = v.progress + v.speed / 60; // 60 FPS
+          if (newProgress >= v.path.length -1) {
+            newProgress = 0; // Loop path
+          }
+
+          return { ...v, progress: newProgress };
+        })
+      );
+
+      animationFrameId = requestAnimationFrame(animate);
+    };
+
+    animationFrameId = requestAnimationFrame(animate);
+
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [isSignalGreen, intersectionMap]);
+
+  const vehiclePositions = useMemo(() => vehicles.map(v => {
+      const currentSegment = Math.floor(v.progress);
+      const segmentProgress = v.progress - currentSegment;
+      const from = intersectionMap.get(v.path[currentSegment]);
+      const to = intersectionMap.get(v.path[(currentSegment + 1) % v.path.length]);
+
+      if (!from || !to) return { id: v.id, x: -100, y: -100 };
+
+      const x = from.x + (to.x - from.x) * segmentProgress;
+      const y = from.y + (to.y - from.y) * segmentProgress;
+      
+      return { id: v.id, x, y };
+  }), [vehicles, intersectionMap]);
+
   const incidentLocation = useMemo(() => {
     if (!incident?.incidentDetected) return null;
     const locationStr = incident.location.toLowerCase();
@@ -94,20 +181,18 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
           );
         })}
         
-        {intersections.map((int, index) => {
+        {intersections.map((int) => {
           const onEmergencyRoute = isEmergency && emergencyRoute.includes(int.id);
-          const isVerticalFlow = index % 2 === 0;
-
           return (
           <g key={int.id}>
             <circle cx={int.x} cy={int.y} r="12" fill="hsl(var(--background))" />
             <circle cx={int.x} cy={int.y} r="10" fill="hsl(var(--secondary))" />
-             {isVerticalFlow ? 
-                <TrafficLight x={int.x} y={int.y - 25} active={onEmergencyRoute || lightState} isEmergency={onEmergencyRoute} /> : 
-                <TrafficLight x={int.x-25} y={int.y} active={onEmergencyRoute || !lightState} isEmergency={onEmergencyRoute} />
-             }
+            <TrafficLight x={int.x} y={int.y - 20} active={onEmergencyRoute || lightState} isEmergency={onEmergencyRoute} isVertical={true} />
+            <TrafficLight x={int.x - 20} y={int.y} active={onEmergencyRoute || !lightState} isEmergency={onEmergencyRoute} isVertical={false} />
           </g>
         )})}
+
+        {vehiclePositions.map(pos => <Vehicle key={pos.id} x={pos.x} y={pos.y} />)}
 
         {incidentLocation && (
             <foreignObject x={incidentLocation.x - 15} y={incidentLocation.y - 15} width="30" height="30">
