@@ -99,12 +99,12 @@ const Pedestrian = ({ x, y }: { x: number, y: number }) => (
 type MapViewProps = {
   incident: IncidentDetectionOutput | null;
   congestion: PredictCongestionOutput | null;
-  isEmergency: boolean;
+  emergency: { active: boolean; start: string; end: string } | null;
   setLiveStats: React.Dispatch<React.SetStateAction<LiveStats>>;
   onEmergencyCycleComplete: () => void;
 };
 
-export function MapView({ incident, congestion, isEmergency, setLiveStats, onEmergencyCycleComplete }: MapViewProps) {
+export function MapView({ incident, congestion, emergency, setLiveStats, onEmergencyCycleComplete }: MapViewProps) {
   const [lightState, setLightState] = useState(true); // true for N-S green, false for E-W green
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [emergencyVehicle, setEmergencyVehicle] = useState({ id: 'ev1', path: [], progress: 0, speed: 0.8 });
@@ -114,6 +114,7 @@ export function MapView({ incident, congestion, isEmergency, setLiveStats, onEme
 
   const intersectionMap = useMemo(() => new Map(intersections.map(i => [i.id, i])), []);
   const animationFrameId = useRef<number>();
+  const isEmergency = emergency?.active;
 
   const resetSimulation = useCallback(() => {
     const initialVehicles: Vehicle[] = [
@@ -144,14 +145,14 @@ export function MapView({ incident, congestion, isEmergency, setLiveStats, onEme
   }, [resetSimulation]);
 
   useEffect(() => {
-    if (isEmergency) {
-      const shortestPath = dijkstra('A3', 'C3', intersections, roads);
+    if (isEmergency && emergency) {
+      const shortestPath = dijkstra(emergency.start, emergency.end, intersections, roads);
       setEmergencyRoute(shortestPath);
       setEmergencyVehicle(v => ({...v, path: shortestPath, progress: 0}));
     } else {
       setEmergencyRoute([]);
     }
-  }, [isEmergency]);
+  }, [isEmergency, emergency]);
 
   const isSignalGreen = useCallback((fromId: string, toId: string) => {
     const from = intersectionMap.get(fromId);

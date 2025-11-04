@@ -25,3 +25,8 @@ export type Vehicle = {
   speed: number;
   status: 'moving' | 'waiting';
 };
+
+export type EmergencyScenario = {
+    start: string;
+    end: string;
+}

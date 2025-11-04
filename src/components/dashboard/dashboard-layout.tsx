@@ -23,13 +23,20 @@ const INITIAL_STATS: LiveStats = {
   pedestriansCrossed: 0,
 };
 
+const emergencyScenarios = [
+    { start: 'A3', end: 'C3' },
+    { start: 'A1', end: 'C3' },
+    { start: 'C1', end: 'A3' },
+    { start: 'B1', end: 'B3' },
+];
+
 export function DashboardLayout() {
   const [incident, setIncident] = useState<IncidentDetectionOutput | null>(
     null
   );
   const [congestion, setCongestion] =
     useState<PredictCongestionOutput | null>(null);
-  const [isEmergency, setEmergency] = useState(false);
+  const [emergency, setEmergency] = useState<{active: boolean; start: string, end: string} | null>(null);
   const [pedestrian, setPedestrian] =
     useState<IncorporatePedestrianAndTransitOutput | null>(null);
   const [liveStats, setLiveStats] = useState<LiveStats>(INITIAL_STATS);
@@ -38,7 +45,7 @@ export function DashboardLayout() {
   const handleClear = () => {
     setIncident(null);
     setCongestion(null);
-    setEmergency(false);
+    setEmergency(null);
     setPedestrian(null);
     setLiveStats(INITIAL_STATS);
     if (emergencyTimer) clearTimeout(emergencyTimer);
@@ -48,11 +55,12 @@ export function DashboardLayout() {
   };
   
   const startEmergencySequence = useCallback(() => {
-    setEmergency(true); // Vehicle starts
+    const randomScenario = emergencyScenarios[Math.floor(Math.random() * emergencyScenarios.length)];
+    setEmergency({ active: true, ...randomScenario }); // Vehicle starts with a random scenario
   }, []);
 
   const handleEmergencyCycleComplete = useCallback(() => {
-    setEmergency(false); // Vehicle stops
+    setEmergency(null); // Vehicle stops
     const restartTimer = setTimeout(() => {
         startEmergencySequence();
     }, 15000); // Restart after 15 seconds
@@ -74,6 +82,15 @@ export function DashboardLayout() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Run only once on mount
 
+  const handleEmergencyToggle = () => {
+      if (emergency) {
+          setEmergency(null);
+      } else {
+          const randomScenario = emergencyScenarios[Math.floor(Math.random() * emergencyScenarios.length)];
+          setEmergency({ active: true, ...randomScenario });
+      }
+  }
+
   return (
     <SidebarProvider>
       <div className="flex h-dvh w-full flex-col">
@@ -84,8 +101,8 @@ export function DashboardLayout() {
               onIncidentResponse={setIncident}
               onCongestionResponse={setCongestion}
               onPedestrianResponse={setPedestrian}
-              onEmergencyToggle={() => setEmergency((prev) => !prev)}
-              isEmergencyActive={isEmergency}
+              onEmergencyToggle={handleEmergencyToggle}
+              isEmergencyActive={!!emergency?.active}
               onClear={handleClear}
               liveStats={liveStats}
             />
@@ -94,7 +111,7 @@ export function DashboardLayout() {
             <MapView
               incident={incident}
               congestion={congestion}
-              isEmergency={isEmergency}
+              emergency={emergency}
               setLiveStats={setLiveStats}
               onEmergencyCycleComplete={handleEmergencyCycleComplete}
             />
