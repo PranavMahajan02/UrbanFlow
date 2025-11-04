@@ -1,7 +1,7 @@
 'use client';
 import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import type { IncidentDetectionOutput, PredictCongestionOutput, LiveStats, Vehicle } from '@/lib/types';
-import { TrafficCone, Zap, Car, Siren, PersonStanding } from 'lucide-react';
+import { TrafficCone, Zap, Car, Siren, PersonStanding, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { intersections, roads } from '@/lib/map-data';
 import { Button } from '../ui/button';
@@ -16,30 +16,57 @@ const getCongestionColor = (level?: string) => {
   }
 };
 
+const SignalStatusBubble = ({ x, y, text, isVertical }: { x: number, y: number, text: string, isVertical: boolean }) => {
+    const bubbleWidth = 70;
+    const bubbleHeight = 24;
+    const offsetX = isVertical ? 15 : -bubbleWidth / 2;
+    const offsetY = isVertical ? -bubbleHeight / 2 : -40;
+
+    return (
+        <foreignObject x={x + offsetX} y={y + offsetY} width={bubbleWidth} height={bubbleHeight}>
+            <div className="flex items-center justify-center w-full h-full">
+                <div className="px-2 py-1 text-xs rounded-md shadow-md bg-card text-card-foreground border border-border">
+                    {text}
+                </div>
+            </div>
+        </foreignObject>
+    )
+};
+
+
 const TrafficLight = ({ x, y, active, isEmergency, isVertical }: { x: number; y: number; active: boolean, isEmergency: boolean, isVertical: boolean }) => {
     const isGreen = isEmergency || active;
     const isRed = !isEmergency && !active;
+    const statusText = isEmergency ? 'Path Clear' : isGreen ? 'Go' : 'Stop';
+
+    const ArrowIcon = isVertical ? (isGreen ? ArrowUp : ArrowDown) : (isGreen ? ArrowRight : ArrowLeft);
 
     return (
-        <g transform={`translate(${x - (isVertical ? 8: 22)}, ${y - (isVertical ? 22 : 8)}) rotate(${isVertical ? 0 : 90} 10 10)`}>
-            <rect width="16" height="32" rx="4" fill="hsl(var(--secondary))" stroke="hsl(var(--border))" />
-            <circle 
-                cx="8" 
-                cy="8" 
-                r="5" 
-                fill={isRed ? 'hsl(var(--destructive))' : 'hsl(var(--muted))'}
-                className="transition-colors duration-500" 
-            />
-            <circle 
-                cx="8" 
-                cy="24" 
-                r="5" 
-                fill={isGreen ? 'hsl(var(--chart-2))' : 'hsl(var(--muted))'}
-                className={cn("transition-colors duration-500", {
-                    'animate-pulse-glow': isGreen
-                })}
-            />
-        </g>
+        <>
+            <g transform={`translate(${x - (isVertical ? 8: 22)}, ${y - (isVertical ? 22 : 8)}) rotate(${isVertical ? 0 : 90} 10 10)`}>
+                <rect width="16" height="32" rx="4" fill="hsl(var(--secondary))" stroke="hsl(var(--border))" />
+                <circle 
+                    cx="8" 
+                    cy="8" 
+                    r="5" 
+                    fill={isRed ? 'hsl(var(--destructive))' : 'hsl(var(--muted))'}
+                    className="transition-colors duration-500" 
+                />
+                <circle 
+                    cx="8" 
+                    cy="24" 
+                    r="5" 
+                    fill={isGreen ? 'hsl(var(--chart-2))' : 'hsl(var(--muted))'}
+                    className={cn("transition-colors duration-500", {
+                        'animate-pulse-glow': isGreen
+                    })}
+                />
+            </g>
+            <foreignObject x={x + (isVertical ? -30 : -8)} y={y + (isVertical ? -8 : -30)} width="16" height="16">
+                <ArrowIcon className={cn("w-4 h-4", isGreen ? 'text-green-500' : 'text-destructive')} />
+            </foreignObject>
+            <SignalStatusBubble x={x} y={y} text={statusText} isVertical={isVertical} />
+        </>
     );
 };
 
