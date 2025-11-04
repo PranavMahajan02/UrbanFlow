@@ -2,6 +2,7 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import type { IncidentDetectionOutput, PredictCongestionOutput } from '@/lib/types';
 import { TrafficCone, Zap, Car, Siren, PersonStanding } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 const intersections = [
   { id: 'A1', x: 100, y: 100 }, { id: 'B1', x: 300, y: 100 }, { id: 'C1', x: 500, y: 100 },
@@ -20,13 +21,13 @@ const roads = [
 const emergencyRoute = ['A3', 'B3', 'B2', 'C2', 'C3'];
 
 const initialVehicles = [
-    { id: 'v1', path: ['A1', 'B1', 'C1', 'C2', 'B2', 'A2', 'A1'], progress: 0, speed: 0.1 },
-    { id: 'v2', path: ['C3', 'C2', 'C1', 'B1', 'A1', 'A2', 'A3', 'B3', 'C3'], progress: 0, speed: 0.15 },
-    { id: 'v3', path: ['A2', 'B2', 'C2', 'C3', 'B3', 'A3', 'A2'], progress: 0, speed: 0.12 },
-    { id: 'v4', path: ['C1', 'B1', 'A1'], progress: 0, speed: 0.17 }
+    { id: 'v1', path: ['A1', 'B1', 'C1', 'C2', 'B2', 'A2', 'A1'], progress: Math.random() * 6, speed: 0.1 + Math.random() * 0.05 },
+    { id: 'v2', path: ['C3', 'C2', 'C1', 'B1', 'A1', 'A2', 'A3', 'B3', 'C3'], progress: Math.random() * 8, speed: 0.15 + Math.random() * 0.05 },
+    { id: 'v3', path: ['A2', 'B2', 'C2', 'C3', 'B3', 'A3', 'A2'], progress: Math.random() * 6, speed: 0.12 + Math.random() * 0.05 },
+    { id: 'v4', path: ['C1', 'B1', 'A1', 'A2', 'B2', 'C2', 'C1'], progress: Math.random() * 6, speed: 0.17 + Math.random() * 0.05 }
 ];
 
-const initialEmergencyVehicle = { id: 'ev1', path: emergencyRoute, progress: 0, speed: 0.5 };
+const initialEmergencyVehicle = { id: 'ev1', path: emergencyRoute, progress: 0, speed: 0.7 };
 
 const initialPedestrians = intersections.slice(0, 3).map((int, i) => ({
     id: `p${i}`,
@@ -45,13 +46,32 @@ const getCongestionColor = (level?: string) => {
   }
 };
 
-const TrafficLight = ({ x, y, active, isEmergency, isVertical }: { x: number; y: number; active: boolean, isEmergency: boolean, isVertical: boolean }) => (
-    <g transform={`translate(${x - (isVertical ? 10: 20)}, ${y - (isVertical ? 20 : 10)}) rotate(${isVertical ? 0 : 90} ${isVertical ? 10 : 20} ${isVertical ? 20 : 10})`}>
-        <rect width="20" height="40" rx="5" fill="hsl(var(--secondary))" stroke="hsl(var(--border))" />
-        <circle cx="10" cy="10" r="6" fill={isEmergency || !active ? 'hsl(var(--destructive))' : 'hsl(var(--chart-2))'} className="transition-colors duration-500" />
-        <circle cx="10" cy="30" r="6" fill={isEmergency || active ? 'hsl(var(--chart-2))' : 'hsl(var(--destructive))'} className="transition-colors duration-500" />
-    </g>
-);
+const TrafficLight = ({ x, y, active, isEmergency, isVertical }: { x: number; y: number; active: boolean, isEmergency: boolean, isVertical: boolean }) => {
+    const isGreen = isEmergency || active;
+    const isRed = isEmergency || !active;
+
+    return (
+        <g transform={`translate(${x - (isVertical ? 10: 20)}, ${y - (isVertical ? 20 : 10)}) rotate(${isVertical ? 0 : 90} ${isVertical ? 10 : 20} ${isVertical ? 20 : 10})`}>
+            <rect width="20" height="40" rx="5" fill="hsl(var(--secondary))" stroke="hsl(var(--border))" />
+            <circle 
+                cx="10" 
+                cy="10" 
+                r="6" 
+                fill={isRed ? 'hsl(var(--destructive))' : 'hsl(var(--muted))'}
+                className="transition-colors duration-500" 
+            />
+            <circle 
+                cx="10" 
+                cy="30" 
+                r="6" 
+                fill={isGreen ? 'hsl(var(--chart-2))' : 'hsl(var(--muted))'}
+                className={cn("transition-colors duration-500", {
+                    'animate-pulse-glow': isGreen
+                })}
+            />
+        </g>
+    );
+};
 
 const Vehicle = ({ x, y }: { x: number, y: number }) => (
     <foreignObject x={x - 12} y={y - 12} width="24" height="24">
@@ -247,6 +267,17 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
                   stroke-dashoffset: -20;
               }
           }
+          .animate-pulse-glow {
+            animation: pulse-glow 2s infinite ease-out;
+          }
+          @keyframes pulse-glow {
+            0%, 100% {
+              filter: drop-shadow(0 0 2px hsl(var(--chart-2)));
+            }
+            50% {
+              filter: drop-shadow(0 0 8px hsl(var(--chart-2) / 0.8));
+            }
+          }
           `}
       </style>
       <svg viewBox="0 0 600 600" className="h-full w-full max-w-[600px] max-h-[600px]">
@@ -269,12 +300,15 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
         
         {intersections.map((int) => {
           const onEmergencyRoute = isEmergency && emergencyRoute.includes(int.id);
+          const isVerticalGreen = onEmergencyRoute || lightState;
+          const isHorizontalGreen = onEmergencyRoute || !lightState;
+
           return (
           <g key={int.id}>
             <circle cx={int.x} cy={int.y} r="12" fill="hsl(var(--background))" />
             <circle cx={int.x} cy={int.y} r="10" fill="hsl(var(--secondary))" />
-            <TrafficLight x={int.x} y={int.y - 20} active={onEmergencyRoute || lightState} isEmergency={onEmergencyRoute} isVertical={true} />
-            <TrafficLight x={int.x - 20} y={int.y} active={onEmergencyRoute || !lightState} isEmergency={onEmergencyRoute} isVertical={false} />
+            <TrafficLight x={int.x} y={int.y - 20} active={isVerticalGreen} isEmergency={onEmergencyRoute} isVertical={true} />
+            <TrafficLight x={int.x - 20} y={int.y} active={isHorizontalGreen} isEmergency={onEmergencyRoute} isVertical={false} />
           </g>
         )})}
 
