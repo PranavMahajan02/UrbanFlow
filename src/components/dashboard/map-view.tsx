@@ -39,7 +39,7 @@ const TrafficLight = ({ x, y, active, isEmergency, isVertical }: { x: number; y:
     const isRed = !isEmergency && !active;
     const statusText = isEmergency ? 'Path Clear' : isGreen ? 'Go' : 'Stop';
 
-    const ArrowIcon = isVertical ? (isGreen ? ArrowUp : ArrowDown) : (isGreen ? ArrowRight : ArrowLeft);
+    const ArrowIcon = isVertical ? ArrowUp : ArrowRight;
 
     return (
         <>
@@ -315,13 +315,14 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
       const from = intersectionMap.get(v.path[currentSegment]);
       const to = intersectionMap.get(v.path[(currentSegment + 1) % v.path.length]);
 
-      if (!from || !to) return { id: v.id, x: -100, y: -100, rotation: 0, status: v.status };
+      if (!from || !to) return { id: v.id, x: -100, y: -100, rotation: 0, status: v.status, target: null };
 
       const x = from.x + (to.x - from.x) * segmentProgress;
       const y = from.y + (to.y - from.y) * segmentProgress;
       const rotation = getRotation(from, to);
+      const target = to;
       
-      return { id: v.id, x, y, rotation, status: v.status };
+      return { id: v.id, x, y, rotation, status: v.status, target };
   }), [vehicles, intersectionMap]);
 
   const emergencyVehiclePosition = useMemo(() => {
@@ -393,6 +394,11 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
         <Button onClick={resetSimulation} variant='secondary' size='sm'>Reset Simulation</Button>
       </div>
       <svg viewBox="0 0 600 600" className="h-full w-full max-w-[600px] max-h-[600px]">
+        <defs>
+          <marker id="arrowhead" markerWidth="5" markerHeight="3.5" refX="0" refY="1.75" orient="auto">
+            <polygon points="0 0, 5 1.75, 0 3.5" fill="hsl(var(--foreground) / 0.5)" />
+          </marker>
+        </defs>
         {roads.map(road => {
           const from = intersections.find(i => i.id === road.from)!;
           const to = intersections.find(i => i.id === road.to)!;
@@ -421,7 +427,6 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
         
         {intersections.map((int) => {
           const onEmergencyRoute = isEmergency && emergencyRoute.includes(int.id);
-          const isVerticalSignalGreen = isSignalGreen(int.id, int.id); // Hacky way to check vertical
           
           const getNeighbor = (id:string, dx:number, dy:number) => {
               const current = intersectionMap.get(id);
@@ -446,7 +451,23 @@ export function MapView({ incident, congestion, emergency, setLiveStats, onEmerg
 
         {pedestrianPositions.map(pos => pos && <Pedestrian key={pos.id} x={pos.x} y={pos.y} />)}
         
-        {vehiclePositions.map(pos => <VehicleComponent key={pos.id} x={pos.x} y={pos.y} rotation={pos.rotation} status={pos.status} />)}
+        {vehiclePositions.map(pos => (
+          <React.Fragment key={pos.id}>
+            <VehicleComponent x={pos.x} y={pos.y} rotation={pos.rotation} status={pos.status} />
+            {pos.target && (
+              <line
+                x1={pos.x}
+                y1={pos.y}
+                x2={pos.target.x}
+                y2={pos.target.y}
+                stroke="hsl(var(--foreground) / 0.5)"
+                strokeWidth="1"
+                strokeDasharray="2 3"
+                markerEnd="url(#arrowhead)"
+              />
+            )}
+          </React.Fragment>
+        ))}
         
         {emergencyVehiclePosition && <EmergencyVehicle x={emergencyVehiclePosition.x} y={emergencyVehiclePosition.y} rotation={emergencyVehiclePosition.rotation} />}
 
