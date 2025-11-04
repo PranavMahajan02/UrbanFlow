@@ -1,7 +1,7 @@
 "use client";
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import type { IncidentDetectionOutput, PredictCongestionOutput } from '@/lib/types';
-import { TrafficCone, Zap, Car } from 'lucide-react';
+import { TrafficCone, Zap, Car, Siren } from 'lucide-react';
 
 const intersections = [
   { id: 'A1', x: 100, y: 100 }, { id: 'B1', x: 300, y: 100 }, { id: 'C1', x: 500, y: 100 },
@@ -17,7 +17,7 @@ const roads = [
   { id: 'r11', from: 'C1', to: 'C2' }, { id: 'r12', from: 'C2', to: 'C3' },
 ];
 
-const emergencyRoute = ['A3', 'B3', 'B2', 'C2'];
+const emergencyRoute = ['A3', 'B3', 'B2', 'C2', 'C3'];
 
 const initialVehicles = [
     { id: 'v1', path: ['A1', 'B1', 'C1', 'C2', 'B2', 'A2', 'A1'], progress: 0, speed: 0.2 },
@@ -25,6 +25,8 @@ const initialVehicles = [
     { id: 'v3', path: ['A2', 'B2', 'C2', 'C3', 'B3', 'A3', 'A2'], progress: 0, speed: 0.25 },
     { id: 'v4', path: ['C1', 'B1', 'A1'], progress: 0, speed: 0.35 }
 ];
+
+const initialEmergencyVehicle = { id: 'ev1', path: emergencyRoute, progress: 0, speed: 0.5 };
 
 const getCongestionColor = (level?: string) => {
   switch (level?.toLowerCase()) {
@@ -49,6 +51,14 @@ const Vehicle = ({ x, y }: { x: number, y: number }) => (
     </foreignObject>
 );
 
+const EmergencyVehicle = ({ x, y }: { x: number, y: number }) => (
+    <foreignObject x={x - 12} y={y - 12} width="24" height="24">
+        <div className="relative w-6 h-6">
+            <Siren className="w-6 h-6 text-destructive animate-pulse" />
+        </div>
+    </foreignObject>
+);
+
 
 type MapViewProps = {
   incident: IncidentDetectionOutput | null;
@@ -59,6 +69,7 @@ type MapViewProps = {
 export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
   const [lightState, setLightState] = React.useState(true); // true for N-S green, false for E-W green
   const [vehicles, setVehicles] = useState(initialVehicles);
+  const [emergencyVehicle, setEmergencyVehicle] = useState(initialEmergencyVehicle);
 
   const intersectionMap = useMemo(() => new Map(intersections.map(i => [i.id, i])), []);
 
@@ -67,7 +78,7 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
     const to = intersectionMap.get(toId);
     if (!from || !to) return false;
     
-    const onEmergencyRoute = isEmergency && emergencyRoute.includes(fromId) && emergencyRoute.includes(toId);
+    const onEmergencyRoute = isEmergency && (emergencyRoute.includes(fromId) && emergencyRoute.includes(toId));
     if(onEmergencyRoute) return true;
 
     const isVertical = from.x === to.x;
@@ -87,6 +98,7 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
     let animationFrameId: number;
 
     const animate = () => {
+      // Animate regular vehicles
       setVehicles(currentVehicles =>
         currentVehicles.map(v => {
           const currentSegment = Math.floor(v.progress);
@@ -100,12 +112,10 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
           const segmentProgress = v.progress - currentSegment;
           const distToIntersection = 1 - segmentProgress;
 
-          // Check if vehicle is approaching an intersection
           if (distToIntersection < 0.1) {
             const nextFromId = v.path[(currentSegment + 1) % v.path.length];
             const nextToId = v.path[(currentSegment + 2) % v.path.length];
             if (!isSignalGreen(nextFromId, nextToId)) {
-                // Stop at red light
                 return { ...v, progress: currentSegment + 0.9 };
             }
           }
@@ -119,13 +129,27 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
         })
       );
 
+      // Animate emergency vehicle
+      if (isEmergency) {
+          setEmergencyVehicle(v => {
+              let newProgress = v.progress + v.speed / 60;
+              if (newProgress >= v.path.length -1) {
+                  newProgress = 0;
+              }
+              return {...v, progress: newProgress};
+          });
+      } else {
+        // Reset progress when not in emergency
+        setEmergencyVehicle(v => ({...v, progress: 0}));
+      }
+
       animationFrameId = requestAnimationFrame(animate);
     };
 
     animationFrameId = requestAnimationFrame(animate);
 
     return () => cancelAnimationFrame(animationFrameId);
-  }, [isSignalGreen, intersectionMap]);
+  }, [isSignalGreen, intersectionMap, isEmergency]);
 
   const vehiclePositions = useMemo(() => vehicles.map(v => {
       const currentSegment = Math.floor(v.progress);
@@ -140,6 +164,22 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
       
       return { id: v.id, x, y };
   }), [vehicles, intersectionMap]);
+
+  const emergencyVehiclePosition = useMemo(() => {
+    if (!isEmergency) return null;
+    const v = emergencyVehicle;
+    const currentSegment = Math.floor(v.progress);
+    const segmentProgress = v.progress - currentSegment;
+    const from = intersectionMap.get(v.path[currentSegment]);
+    const to = intersectionMap.get(v.path[(currentSegment + 1) % v.path.length]);
+
+    if (!from || !to) return { id: v.id, x: -100, y: -100 };
+
+    const x = from.x + (to.x - from.x) * segmentProgress;
+    const y = from.y + (to.y - from.y) * segmentProgress;
+    
+    return { id: v.id, x, y };
+  }, [emergencyVehicle, intersectionMap, isEmergency]);
 
   const incidentLocation = useMemo(() => {
     if (!incident?.incidentDetected) return null;
@@ -167,7 +207,7 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
         {roads.map(road => {
           const from = intersections.find(i => i.id === road.from)!;
           const to = intersections.find(i => i.id === road.to)!;
-          const isEmergencyRoad = isEmergency && (emergencyRoute.includes(road.from) && emergencyRoute.includes(road.to));
+          const isEmergencyRoad = isEmergency && (emergencyRoute.includes(road.from) && emergencyRoute.includes(road.to) && emergencyRoute.indexOf(road.to) === emergencyRoute.indexOf(road.from) + 1);
 
           return (
             <line
@@ -193,6 +233,8 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
         )})}
 
         {vehiclePositions.map(pos => <Vehicle key={pos.id} x={pos.x} y={pos.y} />)}
+        
+        {emergencyVehiclePosition && <EmergencyVehicle x={emergencyVehiclePosition.x} y={emergencyVehiclePosition.y} />}
 
         {incidentLocation && (
             <foreignObject x={incidentLocation.x - 15} y={incidentLocation.y - 15} width="30" height="30">
@@ -202,8 +244,8 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
             </foreignObject>
         )}
 
-        {isEmergency && (
-             <foreignObject x={intersections[6].x - 15} y={intersections[6].y-15} width="30" height="30">
+        {isEmergency && emergencyVehicle.progress === 0 && (
+             <foreignObject x={intersections.find(i => i.id === emergencyRoute[0])!.x - 15} y={intersections.find(i => i.id === emergencyRoute[0])!.y-15} width="30" height="30">
                  <div className="flex h-full w-full items-center justify-center rounded-full bg-primary/20">
                     <Zap className="h-5 w-5 text-primary" />
                  </div>
@@ -213,3 +255,4 @@ export function MapView({ incident, congestion, isEmergency }: MapViewProps) {
     </div>
   );
 }
+
